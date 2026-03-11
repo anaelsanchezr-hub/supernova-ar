@@ -3,28 +3,24 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>AR Móvil Samsung</title>
+    <title>Figuras 3D AR - Móvil</title>
     <style>
-        body { margin: 0; overflow: hidden; background-color: #000; color: white; font-family: sans-serif; }
+        body { margin: 0; overflow: hidden; background-color: #050505; color: white; font-family: sans-serif; }
         
-        /* Botón necesario para Android */
+        /* Botón gigante necesario para que Android/iOS permitan la cámara */
         #start-btn {
             position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
             padding: 20px 40px; font-size: 20px; background: #00ffff; border: none;
             border-radius: 50px; color: black; font-weight: bold; z-index: 100; cursor: pointer;
-            box-shadow: 0 0 20px #00ffff;
+            box-shadow: 0 0 20px #00ffff; text-align: center;
         }
 
         #ui { position: absolute; top: 10px; left: 10px; z-index: 10; pointer-events: none; display: none; }
-        .instructions { background: rgba(0,0,0,0.7); padding: 12px; border-radius: 10px; border: 1px solid #00ffff; font-size: 14px; }
-        
-        /* Video oculto para procesar la IA */
-        video { display: none; }
-        canvas { display: block; }
+        .instructions { background: rgba(0,0,0,0.7); padding: 15px; border-radius: 8px; border: 1px solid #333; }
+        video { display: none; } /* Ocultamos el video de la cámara original */
     </style>
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
 </head>
 <body>
 
@@ -32,80 +28,158 @@
 
     <div id="ui">
         <div class="instructions">
-            <b style="color:#00ffff">MODO ANDROID ACTIVO</b><br>
-            <span id="status">Esperando mano...</span>
+            <h3>Gestos con la mano:</h3>
+            <p>🤏 <b>Pellizcar:</b> Escalar/Expandir</p>
+            <p>✋ <b>Mano abierta:</b> Cambiar Forma</p>
+            <p>👋 <b>Mover mano:</b> Rotar figura</p>
+            <p>Estado: <span id="status">Cargando Cámara e IA...</span></p>
+            <p>Forma Actual: <span id="shape-name" style="color: #00ffff;">ESFERA</span></p>
         </div>
     </div>
 
     <video id="input_video" playsinline muted autoplay></video>
     
-    <script>
+    <script type="module">
+        import * as THREE from 'https://cdn.skypack.dev/three@0.136.0/build/three.module.js';
+
         const startBtn = document.getElementById('start-btn');
         const ui = document.getElementById('ui');
         const statusEl = document.getElementById('status');
         const videoElement = document.getElementById('input_video');
 
-        // --- CONFIGURACIÓN THREE.JS ---
+        // --- 1. CONFIGURACIÓN DE THREE.JS (Optimizada) ---
         const scene = new THREE.Scene();
         const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-        camera.position.z = 60;
-        const renderer = new THREE.WebGLRenderer({ antialias: false }); // Antialias off para mejor rendimiento en móvil
+        camera.position.z = 30;
+
+        const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true }); // Antialias false para móviles
         renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.setPixelRatio(window.devicePixelRatio > 2 ? 2 : window.devicePixelRatio); // Limitar resolución para que no sature
+        renderer.setPixelRatio(window.devicePixelRatio > 2 ? 2 : window.devicePixelRatio); 
         document.body.appendChild(renderer.domElement);
 
-        // Partículas optimizadas para móvil (8,000 unidades)
-        const particleCount = 8000;
-        const geometry = new THREE.BufferGeometry();
-        const posArr = new Float32Array(particleCount * 3);
-        const velArr = new Float32Array(particleCount * 3);
+        // --- 2. GENERADORES DEL SISTEMA DE PARTÍCULAS ---
+        const particleCount = 3000;
+        const shapes = { esfera: [], corazon: [], saturno: [] };
 
+        // Generar Esfera
         for (let i = 0; i < particleCount; i++) {
-            const i3 = i * 3;
-            const radius = 10 + Math.random() * 30;
-            const angle = Math.random() * Math.PI * 2;
-            posArr[i3] = Math.cos(angle) * radius;
-            posArr[i3+1] = Math.sin(angle) * radius;
-            posArr[i3+2] = (Math.random() - 0.5) * 10;
+            const phi = Math.acos(-1 + (2 * i) / particleCount);
+            const theta = Math.sqrt(particleCount * Math.PI) * phi;
+            const r = 10;
+            shapes.esfera.push(r * Math.cos(theta) * Math.sin(phi), r * Math.sin(theta) * Math.sin(phi), r * Math.cos(phi));
         }
-        geometry.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
-        const material = new THREE.PointsMaterial({ size: 0.5, color: 0x00ffff, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.8 });
+
+        // Generar Corazón
+        for (let i = 0; i < particleCount; i++) {
+            const t = Math.random() * Math.PI * 2;
+            const r = Math.random() * 0.5 + 0.5;
+            const x = 16 * Math.pow(Math.sin(t), 3);
+            const y = 13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t);
+            const z = (Math.random() - 0.5) * 5;
+            shapes.corazon.push(x * 0.6 * r, y * 0.6 * r, z);
+        }
+
+        // Generar Saturno
+        for (let i = 0; i < particleCount; i++) {
+            if (i < particleCount * 0.4) {
+                const phi = Math.acos(-1 + (2 * i) / (particleCount * 0.4));
+                const theta = Math.sqrt((particleCount*0.4) * Math.PI) * phi;
+                const r = 5;
+                shapes.saturno.push(r * Math.cos(theta) * Math.sin(phi), r * Math.sin(theta) * Math.sin(phi), r * Math.cos(phi));
+            } else {
+                const angle = Math.random() * Math.PI * 2;
+                const radius = 8 + Math.random() * 6;
+                shapes.saturno.push(Math.cos(angle) * radius, (Math.random() - 0.5) * 1, Math.sin(angle) * radius);
+            }
+        }
+
+        const geometry = new THREE.BufferGeometry();
+        const positions = new Float32Array(shapes.esfera);
+        const targetPositions = new Float32Array(shapes.esfera); 
+        geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+
+        const material = new THREE.PointsMaterial({ size: 0.3, color: 0x00ffff, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending });
         const particles = new THREE.Points(geometry, material);
         scene.add(particles);
 
-        let targetX = 0, targetY = 0, handActive = false;
+        // --- 3. GESTIÓN DEL ESTADO ---
+        let currentShapeIndex = 0;
+        const shapeKeys = Object.keys(shapes);
+        let lastGestureTime = 0;
+        
+        let targetScale = 1;
+        let targetColor = new THREE.Color(0x00ffff);
+        let targetRotationX = 0;
+        let targetRotationY = 0;
+        let handDetected = false;
 
-        // --- CONFIGURACIÓN DE IA ---
-        const hands = new Hands({
-            locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+        function changeShape() {
+            const now = Date.now();
+            if (now - lastGestureTime < 1500) return; 
+            currentShapeIndex = (currentShapeIndex + 1) % shapeKeys.length;
+            const newShapeKey = shapeKeys[currentShapeIndex];
+            
+            for(let i=0; i<targetPositions.length; i++) {
+                targetPositions[i] = shapes[newShapeKey][i];
+            }
+            
+            targetColor.setHSL(Math.random(), 1.0, 0.5);
+            document.getElementById('shape-name').innerText = newShapeKey.toUpperCase();
+            document.getElementById('shape-name').style.color = '#' + targetColor.getHexString();
+            lastGestureTime = now;
+        }
+
+        // --- 4. SEGUIMIENTO DE MANOS (Optimizado para CPU Móvil) ---
+        const hands = new Hands({ locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}` });
+        hands.setOptions({ 
+            maxNumHands: 1, 
+            modelComplexity: 0, // Usamos 0 para móviles (más ligero y rápido)
+            minDetectionConfidence: 0.6, 
+            minTrackingConfidence: 0.6 
         });
 
-        hands.setOptions({
-            maxNumHands: 1,
-            modelComplexity: 0, // Modelo más rápido para CPUs de móvil
-            minDetectionConfidence: 0.5,
-            minTrackingConfidence: 0.5
-        });
+        hands.onResults((results) => {
+            statusEl.innerText = "Tracking Activo 🟢";
+            if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+                handDetected = true;
+                const landmarks = results.multiHandLandmarks[0];
+                
+                const thumbTip = landmarks[4]; const indexTip = landmarks[8];
+                const middleTip = landmarks[12]; const ringTip = landmarks[16]; const pinkyTip = landmarks[20];
+                const wrist = landmarks[0];
 
-        hands.onResults(res => {
-            if (res.multiHandLandmarks && res.multiHandLandmarks.length > 0) {
-                const pt = res.multiHandLandmarks[0][9];
-                targetX = (1.0 - pt.x - 0.5) * 120;
-                targetY = -(pt.y - 0.5) * 100;
-                handActive = true;
-                statusEl.innerText = "Tracking: OK 🟢";
+                // Distancia de Pellizco
+                const dx = thumbTip.x - indexTip.x; const dy = thumbTip.y - indexTip.y;
+                const distance = Math.sqrt(dx*dx + dy*dy);
+                targetScale = Math.max(0.5, Math.min(3.0, distance * 10));
+
+                // Detectar Mano Abierta
+                const openHandThreshold = 0.45; 
+                const distIndex = Math.abs(indexTip.y - wrist.y);
+                const distMiddle = Math.abs(middleTip.y - wrist.y);
+                const distRing = Math.abs(ringTip.y - wrist.y);
+                const distPinky = Math.abs(pinkyTip.y - wrist.y);
+
+                if (distIndex > openHandThreshold && distMiddle > openHandThreshold && distRing > openHandThreshold && distPinky > openHandThreshold) {
+                    changeShape();
+                }
+
+                // Rotación
+                targetRotationY = (wrist.x - 0.5) * Math.PI * 3; 
+                targetRotationX = (wrist.y - 0.5) * Math.PI * 3;
+
             } else {
-                handActive = false;
-                statusEl.innerText = "Buscando mano... 🔴";
+                targetScale = 1;
+                handDetected = false;
             }
         });
 
         const cam = new Camera(videoElement, {
             onFrame: async () => { await hands.send({image: videoElement}); },
-            width: 480, height: 360
+            width: 480, height: 360 // Resolución baja para evitar lag en el móvil
         });
 
-        // Evento de inicio (Android requiere click)
+        // Evento principal para desbloquear la cámara en el móvil
         startBtn.addEventListener('click', () => {
             startBtn.style.display = 'none';
             ui.style.display = 'block';
@@ -113,40 +187,30 @@
             animate();
         });
 
+        // --- 5. CICLO DE ANIMACIÓN ---
         function animate() {
             requestAnimationFrame(animate);
-            const positions = geometry.attributes.position.array;
-            
-            for (let i = 0; i < particleCount; i++) {
-                const i3 = i * 3;
-                
-                // Gravedad al centro
-                const dCenter = Math.sqrt(positions[i3]**2 + positions[i3+1]**2);
-                velArr[i3] -= positions[i3] * 0.0005;
-                velArr[i3+1] -= positions[i3+1] * 0.0005;
 
-                // Empuje de mano
-                if (handActive) {
-                    const dx = positions[i3] - targetX;
-                    const dy = positions[i3+1] - targetY;
-                    const dHand = Math.sqrt(dx*dx + dy*dy);
-                    if (dHand < 20) {
-                        const push = (20 - dHand) * 0.015;
-                        velArr[i3] += dx * push;
-                        velArr[i3+1] += dy * push;
-                    }
-                }
-
-                positions[i3] += velArr[i3];
-                positions[i3+1] += velArr[i3+1];
-                velArr[i3] *= 0.95;
-                velArr[i3+1] *= 0.95;
-
-                // Seguridad bordes
-                if (dCenter > 150) { positions[i3] *= 0.9; positions[i3+1] *= 0.9; }
+            const currentPos = geometry.attributes.position.array;
+            let needsUpdate = false;
+            for (let i = 0; i < currentPos.length; i++) {
+                const diff = targetPositions[i] - currentPos[i];
+                if (Math.abs(diff) > 0.01) { currentPos[i] += diff * 0.05; needsUpdate = true; }
             }
-            geometry.attributes.position.needsUpdate = true;
-            particles.rotation.z += 0.002;
+            if (needsUpdate) { geometry.attributes.position.needsUpdate = true; }
+
+            particles.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.1);
+            material.color.lerp(targetColor, 0.05);
+
+            if (handDetected) {
+                particles.rotation.y += (targetRotationY - particles.rotation.y) * 0.1;
+                particles.rotation.x += (targetRotationX - particles.rotation.x) * 0.1;
+            } else {
+                particles.rotation.y += 0.005;
+                if (shapeKeys[currentShapeIndex] === 'saturno') { particles.rotation.x += (0.5 - particles.rotation.x) * 0.05; }
+                else { particles.rotation.x += 0.002; }
+            }
+
             renderer.render(scene, camera);
         }
 
