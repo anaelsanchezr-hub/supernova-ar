@@ -74,3 +74,79 @@ function changeShape(index) {
   setBloomTargetColor(cfg.bloomColor);
   constellationLines.visible = key === 'constelacion';
 }
+
+function animate(timestamp = 0) {
+  requestAnimationFrame(animate);
+  const delta = Math.min(timestamp - lastTimestamp, 100); // cap at 100ms
+  lastTimestamp = timestamp;
+
+  // Morph particles toward target
+  let needsUpdate = false;
+  for (let i = 0; i < positions.length; i++) {
+    const diff = targetPositions[i] - positions[i];
+    if (Math.abs(diff) > 0.01) { positions[i] += diff * 0.05; needsUpdate = true; }
+  }
+  if (needsUpdate) geometry.attributes.position.needsUpdate = true;
+
+  // Scale
+  particles.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.1);
+
+  // Background
+  updateBackground();
+
+  if (activeMode === 'showcase') {
+    particles.rotation.y += 0.003;
+    particles.rotation.x += (Math.sin(timestamp * 0.0003) * 0.3 - particles.rotation.x) * 0.002;
+
+    showcaseTimer += delta;
+    if (showcaseTimer >= SHOWCASE_INTERVAL) {
+      showcaseTimer = 0;
+      currentShapeIndex = (currentShapeIndex + 1) % SHAPE_KEYS.length;
+      changeShape(currentShapeIndex);
+    }
+  } else {
+    if (handDetected) {
+      particles.rotation.y += (targetRotationY - particles.rotation.y) * 0.1;
+      particles.rotation.x += (targetRotationX - particles.rotation.x) * 0.1;
+    } else {
+      particles.rotation.y += 0.005;
+      if (SHAPE_KEYS[currentShapeIndex] === 'saturno') {
+        particles.rotation.x += (0.5 - particles.rotation.x) * 0.05;
+      } else {
+        particles.rotation.x += 0.002;
+      }
+    }
+  }
+
+  renderBloom(material.color);
+}
+
+function startShowcase() {
+  activeMode = 'showcase';
+  showcaseTimer = 0;
+  changeShape(0);
+  setArStatus('', false);
+  if (!animating) { animating = true; animate(); }
+}
+
+function startAR() {
+  activeMode = 'ar';
+  // Full implementation in Task 8
+  if (!animating) { animating = true; animate(); }
+}
+
+showOnboarding((mode) => {
+  initOverlay(renderer.domElement);
+  initArStatus();
+  const modeToggle = initModeToggle(mode, () => {
+    if (activeMode === 'showcase') {
+      startAR();
+      setModeToggleLabel(modeToggle, 'ar');
+    } else {
+      startShowcase();
+      setModeToggleLabel(modeToggle, 'showcase');
+    }
+  });
+  if (mode === 'ar') startAR();
+  else startShowcase();
+});
