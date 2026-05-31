@@ -4,7 +4,9 @@ Experiencia de realidad aumentada en el navegador móvil. Usa la cámara del tel
 
 ## Demo
 
-Abre `index.html` en tu teléfono (requiere HTTPS o localhost para acceder a la cámara).
+**https://anaelsanchezr-hub.github.io/supernova-ar/**
+
+Abre el link en tu móvil para la experiencia AR completa, o desde desktop para el modo showcase.
 
 ## Cómo usar
 
@@ -25,6 +27,9 @@ Abre `index.html` en tu teléfono (requiere HTTPS o localhost para acceder a la 
 - Esfera
 - Corazón
 - Saturno (con anillos)
+- Galaxia (espiral de dos brazos)
+- ADN (doble hélice)
+- Constelación (Orión)
 
 ## Tecnologías
 
