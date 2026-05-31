@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Shape Tests</title>
+  <style>
+    body { font-family: monospace; background: #111; color: #eee; padding: 1rem; }
+    .pass { color: #34d399; }
+    .fail { color: #f87171; }
+  </style>
+  <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.module.js" } }</script>
+</head>
+<body>
+<h2>Shape Tests</h2>
+<div id="output"></div>
+<script type="module">
+  import { PARTICLE_COUNT, SHAPE_KEYS, buildShapes, getConstellationLines } from '../js/shapes.js';
+
+  const out = document.getElementById('output');
+  let passed = 0, failed = 0;
+
+  function assert(desc, condition) {
+    const el = document.createElement('p');
+    el.className = condition ? 'pass' : 'fail';
+    el.textContent = (condition ? '✓' : '✗') + ' ' + desc;
+    out.appendChild(el);
+    condition ? passed++ : failed++;
+  }
+
+  const shapes = buildShapes();
+
+  for (const key of SHAPE_KEYS) {
+    assert(`${key}: length === ${PARTICLE_COUNT * 3}`, shapes[key].length === PARTICLE_COUNT * 3);
+    assert(`${key}: no NaN values`, !Array.from(shapes[key]).some(Number.isNaN));
+  }
+
+  const lines = getConstellationLines();
+  assert('constelacion lines: is Float32Array', lines instanceof Float32Array);
+  assert('constelacion lines: length multiple of 6', lines.length % 6 === 0);
+
+  const summary = document.createElement('p');
+  summary.style.marginTop = '1rem';
+  summary.textContent = `${passed} passed, ${failed} failed`;
+  out.appendChild(summary);
+</script>
+</body>
+</html>
