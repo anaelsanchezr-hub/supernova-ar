@@ -59,6 +59,7 @@ let activeMode = 'showcase';
 let showcaseTimer = 0;
 let lastTimestamp = 0;
 let animating = false;
+let arCameraInstance = null;
 
 const SHOWCASE_INTERVAL = 8000;
 
@@ -131,7 +132,58 @@ function startShowcase() {
 
 function startAR() {
   activeMode = 'ar';
-  // Full implementation in Task 8
+  setArStatus('Iniciando cámara...', true);
+
+  const videoEl = document.getElementById('ar-video');
+
+  // eslint-disable-next-line no-undef
+  const hands = new Hands({
+    locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`,
+  });
+  hands.setOptions({
+    maxNumHands: 1, modelComplexity: 0,
+    minDetectionConfidence: 0.6, minTrackingConfidence: 0.6,
+  });
+
+  hands.onResults((results) => {
+    setArStatus('Tracking activo 🟢', true);
+    if (results.multiHandLandmarks?.length > 0) {
+      handDetected = true;
+      const lm = results.multiHandLandmarks[0];
+      const thumbTip = lm[4], indexTip = lm[8];
+      const middleTip = lm[12], ringTip = lm[16], pinkyTip = lm[20], wrist = lm[0];
+
+      const dx = thumbTip.x - indexTip.x, dy = thumbTip.y - indexTip.y;
+      targetScale = Math.max(0.5, Math.min(3.0, Math.sqrt(dx * dx + dy * dy) * 10));
+
+      const threshold = 0.45;
+      const isOpen = [indexTip, middleTip, ringTip, pinkyTip]
+        .every((tip) => Math.abs(tip.y - wrist.y) > threshold);
+
+      if (isOpen) {
+        const now = Date.now();
+        if (now - lastGestureTime > 1500) {
+          lastGestureTime = now;
+          currentShapeIndex = (currentShapeIndex + 1) % SHAPE_KEYS.length;
+          changeShape(currentShapeIndex);
+        }
+      }
+
+      targetRotationY = (wrist.x - 0.5) * Math.PI * 3;
+      targetRotationX = (wrist.y - 0.5) * Math.PI * 3;
+    } else {
+      handDetected = false;
+      targetScale = 1;
+    }
+  });
+
+  // eslint-disable-next-line no-undef
+  arCameraInstance = new Camera(videoEl, {
+    onFrame: async () => { await hands.send({ image: videoEl }); },
+    width: 480, height: 360,
+  });
+  arCameraInstance.start();
+
   if (!animating) { animating = true; animate(); }
 }
 
