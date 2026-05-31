@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildShapes, getConstellationLines, SHAPE_CONFIG, SHAPE_KEYS, PARTICLE_COUNT } from './shapes.js';
+import { buildShapes, getConstellationLines, SHAPE_CONFIG, SHAPE_KEYS } from './shapes.js';
 import { initBackground, updateBackground, initBloom, setBloomTargetColor, renderBloom } from './effects.js';
 import { showOnboarding, initOverlay, initModeToggle, setModeToggleLabel, initArStatus, setArStatus } from './ui.js';
 
@@ -62,6 +62,7 @@ let animating = false;
 let arCameraInstance = null;
 
 const SHOWCASE_INTERVAL = 8000;
+const _scaleVec = new THREE.Vector3();
 
 // ── changeShape helper ──
 function changeShape(index) {
@@ -90,7 +91,8 @@ function animate(timestamp = 0) {
   if (needsUpdate) geometry.attributes.position.needsUpdate = true;
 
   // Scale
-  particles.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.1);
+  _scaleVec.set(targetScale, targetScale, targetScale);
+  particles.scale.lerp(_scaleVec, 0.1);
 
   // Background
   updateBackground();
@@ -156,7 +158,7 @@ function startAR() {
       const dx = thumbTip.x - indexTip.x, dy = thumbTip.y - indexTip.y;
       targetScale = Math.max(0.5, Math.min(3.0, Math.sqrt(dx * dx + dy * dy) * 10));
 
-      const threshold = 0.45;
+      const threshold = 0.15;
       const isOpen = [indexTip, middleTip, ringTip, pinkyTip]
         .every((tip) => Math.abs(tip.y - wrist.y) > threshold);
 
